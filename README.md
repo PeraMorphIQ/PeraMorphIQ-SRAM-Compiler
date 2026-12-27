@@ -591,6 +591,36 @@ analytical_delay = True
 - Area: May be larger (more inter-bank routing)
 - Power: Higher (all banks always active)
 
+### Gating the Macro Clock
+
+`csb` is captured by a flip-flop on the rising edge of `clk`, and the word line
+enable is `clk_bar AND cs`, where `cs` is the captured value
+(`control_logic_base.py`, `control_logic.py`). If the clock is stopped low right
+after an access, the macro therefore parks with `cs` still set and the selected
+word line still on. Driving `csb` high does not change that until the macro sees
+a clock edge.
+
+If you gate `clk` outside the macro, give it one more rising edge with
+`csb = 1` after the last access, then stop the clock. A gate enabled only by
+`~csb` blocks exactly that edge.
+
+### Power Numbers in the Liberty File
+
+With `analytical_delay = True` (the setting in `config.py`), the power values in
+the `.lib` come from OpenRAM's analytical model, not from SPICE:
+
+- **Clock energy.** The model computes one dynamic power in mW, with every gate
+  switching at `default_event_frequency` (100 MHz for FreePDK45). That number is
+  written unchanged into every `internal_power` entry of the clock pin, for
+  write, read and deselected cycles alike. In the units of the `.lib`, a power
+  tool reads the entry as pJ per clock transition. An entry of `X` is then
+  charged as `2X` pJ per cycle, while `X` mW at 100 MHz is `10X` pJ per cycle.
+- **Leakage.** It is a placeholder of 1 nW per bitcell and per gate
+  (`tech/tech.py`), not a characterised value.
+
+Do not use these values for absolute power. The mW-at-100-MHz reading is from
+Xiang Ji's [PCM_HybridCIM README](https://github.com/jixiangkid77/PCM_HybridCIM).
+
 ### Typical File Sizes
 
 For a 64x256 (1 bank) SRAM:
